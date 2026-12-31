@@ -1,0 +1,1150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bus Seat Booking System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .seat-btn {
+      transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+      border-radius: 10px 10px 6px 6px;
+      box-shadow: 0 3px 0 rgba(0,0,0,0.08);
+    }
+    /* Headrest */
+    .seat-btn::before {
+      content: '';
+      position: absolute;
+      top: 2px;
+      left: 8px;
+      right: 8px;
+      height: 5px;
+      border-radius: 4px;
+      background: currentColor;
+      opacity: 0.3;
+    }
+    /* Seat cushion bottom */
+    .seat-btn::after {
+      content: '';
+      position: absolute;
+      bottom: -2px;
+      left: 4px;
+      right: 4px;
+      height: 3px;
+      border-radius: 0 0 4px 4px;
+      background: currentColor;
+      opacity: 0.2;
+    }
+    .seat-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 14px rgba(0,0,0,0.14);
+    }
+    .seat-booked {
+      background-color: #ef4444 !important;
+      color: #ffffff !important;
+      border-color: #dc2626 !important;
+      cursor: not-allowed;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.15);
+    }
+    .bus-chassis {
+      position: relative;
+      background: linear-gradient(180deg, #f1f5f9 0%, #ffffff 12%, #ffffff 92%, #f1f5f9 100%);
+      border: 3px solid #94a3b8;
+      border-radius: 40px 40px 22px 22px;
+      box-shadow: 0 18px 35px -12px rgba(15, 23, 42, 0.18);
+    }
+    .aisle-walkway {
+      background: repeating-linear-gradient(
+        180deg,
+        #f8fafc,
+        #f8fafc 8px,
+        #f1f5f9 8px,
+        #f1f5f9 16px
+      );
+      border-left: 1px dashed #e2e8f0;
+      border-right: 1px dashed #e2e8f0;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <header class="bg-indigo-700 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div>
+        <h1 id="navBusName" class="text-lg sm:text-xl font-bold tracking-tight">Bus Seat Booking</h1>
+        <p id="navRoute" class="text-xs text-indigo-200">Loading route...</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="showSection('user')" id="btnNavUser" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-white text-indigo-700">Book Seat</button>
+        <button onclick="openTokenModal()" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-500 border border-indigo-400">My Token</button>
+        <button onclick="showSection('admin')" id="btnNavAdmin" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-800 hover:bg-indigo-900">Admin</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+    <!-- USER SECTION -->
+    <section id="userSection" class="space-y-6">
+      <!-- Live Status & Legend -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-4 text-sm">
+            <div class="flex items-center gap-1.5">
+              <span class="w-4 h-4 rounded bg-red-500 border border-red-600 inline-block"></span>
+              <span class="font-medium text-slate-700">Booked</span>
+            </div>
+            <div id="categoryLegend" class="flex flex-wrap items-center gap-4"></div>
+          </div>
+          <div class="flex items-center gap-2 text-xs text-slate-500">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Live Updates</span>
+            <button onclick="fetchPublicState()" class="ml-2 px-2.5 py-1 bg-indigo-50 text-indigo-600 rounded-md hover:bg-indigo-100 font-medium">Refresh</button>
+          </div>
+        </div>
+        <!-- Live Stats Bar -->
+        <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-center">
+          <div class="bg-slate-50 rounded-lg py-1.5 px-2">
+            <div class="text-[11px] text-slate-500 uppercase font-semibold">Total Seats</div>
+            <div id="statTotal" class="text-base font-bold text-slate-800">-</div>
+          </div>
+          <div class="bg-emerald-50 rounded-lg py-1.5 px-2">
+            <div class="text-[11px] text-emerald-600 uppercase font-semibold">Available</div>
+            <div id="statAvailable" class="text-base font-bold text-emerald-700">-</div>
+          </div>
+          <div class="bg-red-50 rounded-lg py-1.5 px-2">
+            <div class="text-[11px] text-red-600 uppercase font-semibold">Booked</div>
+            <div id="statBooked" class="text-base font-bold text-red-700">-</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Real Bus Photo Preview (if uploaded by Admin) -->
+      <div id="userBusPhotoCard" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="relative">
+          <img id="userBusPhotoImg" src="" alt="Real Bus Photo" class="w-full max-h-56 object-cover" />
+          <div class="absolute bottom-2 left-2 bg-black/60 text-white text-xs px-2.5 py-1 rounded-full backdrop-blur-sm">
+            🚌 Real Bus Preview
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Booking Status Ticker -->
+      <div id="liveStatusBar" class="bg-indigo-50 border border-indigo-200 text-indigo-800 rounded-xl px-4 py-2.5 text-xs sm:text-sm flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+          <span id="liveStatusText" class="font-medium">Live booking status active — har 5 second me update ho raha hai</span>
+        </div>
+        <span id="lastUpdatedTime" class="text-[11px] text-indigo-500 font-mono"></span>
+      </div>
+
+      <!-- Countdown Banner (shown when bookingStartTime is in the future) -->
+      <div id="countdownBanner" class="hidden bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-2xl shadow-md p-4 text-center space-y-1">
+        <div class="text-xs font-semibold uppercase tracking-wider opacity-90">Booking Shuru Hone Me Baki Samay</div>
+        <div id="countdownTimer" class="text-2xl sm:text-3xl font-mono font-extrabold tracking-wider">00d : 00h : 00m : 00s</div>
+        <div class="text-xs opacity-90">Time khatam hote hi booking automatically chalu ho jayegi!</div>
+      </div>
+
+      <!-- Bus Layout Container -->
+      <div class="bus-chassis max-w-md mx-auto p-5 sm:p-6">
+        <!-- Front Headlights & Windshield -->
+        <div class="flex items-center justify-between px-4 mb-2">
+          <span class="w-6 h-2 rounded-full bg-amber-300 shadow-sm"></span>
+          <div class="h-2.5 w-1/2 bg-sky-200 rounded-full border border-sky-300"></div>
+          <span class="w-6 h-2 rounded-full bg-amber-300 shadow-sm"></span>
+        </div>
+        <!-- Driver Cabin -->
+        <div class="flex items-center justify-between mb-5 pb-3 border-b-2 border-dashed border-slate-300">
+          <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider bg-slate-100 px-2.5 py-1 rounded-md border border-slate-200">🚪 Entry</span>
+          <div class="px-3 py-1.5 bg-slate-800 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+            <span>🛞</span> Driver
+          </div>
+        </div>
+
+        <!-- Seats Grid -->
+        <div id="seatGrid" class="space-y-3">
+          <p class="text-center text-slate-400 py-8">Loading seats...</p>
+        </div>
+
+        <!-- Rear Tail Lights -->
+        <div class="flex items-center justify-between px-6 mt-6 pt-3 border-t border-slate-200">
+          <span class="w-8 h-1.5 rounded-full bg-red-400"></span>
+          <span class="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">Rear</span>
+          <span class="w-8 h-1.5 rounded-full bg-red-400"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN SECTION -->
+    <section id="adminSection" class="hidden space-y-6">
+      <!-- Admin Login -->
+      <div id="adminLoginBox" class="max-w-md mx-auto bg-white rounded-xl shadow-sm border border-slate-200 p-6">
+        <h2 class="text-xl font-bold mb-4 text-slate-800">Admin Login</h2>
+        <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Admin ID</label>
+            <input type="text" id="adminIdInput" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="admin" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Password</label>
+            <input type="password" id="adminPassInput" required class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="••••••" />
+          </div>
+          <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg">Login</button>
+        </form>
+      </div>
+
+      <!-- Admin Dashboard -->
+      <div id="adminDashboard" class="hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <h2 class="text-lg font-bold text-slate-800">Admin Control Panel</h2>
+          <button onclick="adminLogout()" class="px-3 py-1.5 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg text-sm font-medium">Logout</button>
+        </div>
+
+        <!-- Bus Configuration -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-5">
+          <h3 class="text-base font-bold text-slate-800 border-b pb-2">Bus & Seat Configuration</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Bus Name</label>
+              <input type="text" id="cfgBusName" oninput="renderAdminPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Route</label>
+              <input type="text" id="cfgRoute" oninput="renderAdminPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Total Seats</label>
+              <input type="number" id="cfgTotalSeats" min="1" max="100" oninput="renderAdminPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Seat Structure</label>
+              <select id="cfgStructure" onchange="handleStructureChange()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm">
+                <option value="2x2">2 x 2 (Standard)</option>
+                <option value="2x1">2 x 1 (Luxury / Sleeper)</option>
+                <option value="3x2">3 x 2 (High Capacity)</option>
+                <option value="1x1">1 x 1 (Single Cabin)</option>
+                <option value="custom">Custom (Mouse se Design karein)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Default Seat Price (₹)</label>
+              <input type="number" id="cfgDefaultPrice" min="0" oninput="renderAdminPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" placeholder="500" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Booking Start Date &amp; Time</label>
+              <input type="datetime-local" id="cfgBookingStartTime" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" />
+              <p class="text-[11px] text-slate-400 mt-0.5">Khali chhodein agar turant chalu rakhna hai</p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-slate-700 mb-1">Real Bus Photo Upload</label>
+              <input type="file" id="cfgBusPhotoInput" accept="image/*" onchange="handleBusPhotoUpload(event)" class="w-full text-xs text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+              <div id="adminBusPhotoPreviewWrap" class="hidden mt-2 flex items-center gap-2">
+                <img id="adminBusPhotoPreview" src="" class="h-12 w-20 object-cover rounded border" />
+                <button type="button" onclick="clearBusPhoto()" class="text-xs text-rose-600 hover:underline">Remove</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Custom Mouse Layout Designer -->
+          <div id="customLayoutDesigner" class="hidden p-4 bg-slate-50 border border-slate-200 rounded-xl space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-sm font-bold text-slate-800">Mouse Seat Layout Designer</h4>
+                <p class="text-xs text-slate-500">Kisi bhi box par click karein: <strong>Seat</strong> &rarr; <strong>Ladies Seat</strong> &rarr; <strong>Aisle/Khali</strong></p>
+              </div>
+              <div class="flex items-center gap-2 text-xs">
+                <label>Rows: <input type="number" id="designerRows" value="8" min="1" max="20" class="w-14 px-2 py-1 border rounded bg-white" /></label>
+                <label>Cols: <input type="number" id="designerCols" value="5" min="2" max="8" class="w-14 px-2 py-1 border rounded bg-white" /></label>
+                <button type="button" onclick="initCustomGrid()" class="bg-indigo-600 text-white px-3 py-1.5 rounded font-medium hover:bg-indigo-700">Reset Grid</button>
+              </div>
+            </div>
+            <div id="designerGrid" class="space-y-1.5 overflow-x-auto py-2"></div>
+          </div>
+
+          <!-- Categories -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="block text-sm font-medium text-slate-700">Seat Categories</label>
+              <button type="button" onclick="addCategoryRow()" class="text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded font-medium hover:bg-indigo-100">+ Add Category</button>
+            </div>
+            <div id="cfgCategoriesList" class="space-y-2"></div>
+          </div>
+
+          <!-- Assign Category to Specific Seats -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Assign Category to Specific Seats (Optional)</label>
+            <p class="text-xs text-slate-500 mb-2">Format: <code>1:Ladies, 2:Ladies, 3:VIP / Sleeper</code> (comma-separated)</p>
+            <input type="text" id="cfgSeatCategories" oninput="renderAdminPreview()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm" placeholder="1:Ladies, 2:Ladies" />
+          </div>
+
+          <!-- Live Bus Seat Preview in Admin -->
+          <div class="pt-4 border-t border-slate-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-sm font-bold text-slate-700">Live Bus Seat Preview</h4>
+                <p class="text-xs text-slate-500">Pehle neeche se Category chunein, phir kisi bhi seat par click karke mark karein</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="text-xs font-semibold text-slate-600">Select Category:</label>
+                <select id="adminBrushCategory" class="px-2.5 py-1.5 border border-indigo-300 bg-indigo-50 text-indigo-800 rounded-lg text-xs font-semibold"></select>
+              </div>
+            </div>
+            <div class="bus-chassis max-w-md mx-auto p-5">
+              <div class="h-2 w-2/3 mx-auto bg-sky-200 rounded-full mb-3"></div>
+              <div class="flex items-center justify-between mb-4 pb-2 border-b-2 border-dashed border-slate-200">
+                <span class="text-[11px] font-semibold text-slate-400 uppercase">Preview</span>
+                <div class="px-2.5 py-1 bg-slate-800 text-white rounded-lg text-xs font-semibold">🛞 Driver</div>
+              </div>
+              <div id="adminPreviewGrid" class="space-y-2.5"></div>
+            </div>
+          </div>
+
+          <button onclick="saveAdminConfig()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-5 py-2.5 rounded-lg text-sm">Save Configuration</button>
+        </div>
+
+        <!-- Submitted Bookings Management -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-800">Submitted Bookings</h3>
+            <button onclick="loadAdminBookings()" class="text-sm text-indigo-600 hover:underline font-medium">Refresh List</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="border-b bg-slate-50 text-slate-600">
+                  <th class="p-2.5">Token</th>
+                  <th class="p-2.5">Seat</th>
+                  <th class="p-2.5">Category</th>
+                  <th class="p-2.5">Name</th>
+                  <th class="p-2.5">Age</th>
+                  <th class="p-2.5">Gender</th>
+                  <th class="p-2.5">Contact</th>
+                  <th class="p-2.5">Address</th>
+                  <th class="p-2.5">Status</th>
+                  <th class="p-2.5">Action</th>
+                </tr>
+              </thead>
+              <tbody id="adminBookingsBody" class="divide-y divide-slate-100">
+                <tr><td colspan="9" class="p-4 text-center text-slate-400">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOOKING MODAL -->
+  <div id="bookingModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-40 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 class="text-lg font-bold">Book Seat #<span id="modalSeatNum"></span></h3>
+        <button onclick="closeBookingModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500">Category: <span id="modalSeatCat" class="font-semibold text-indigo-600"></span></p>
+      <form onsubmit="submitBooking(event)" class="space-y-3">
+        <div>
+          <label class="block text-sm font-medium mb-1">Full Name</label>
+          <input type="text" id="bookName" required class="w-full px-3 py-2 border rounded-lg text-sm" placeholder="e.g. Rahul Sharma" />
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-sm font-medium mb-1">Age</label>
+            <input type="number" id="bookAge" required min="1" max="120" class="w-full px-3 py-2 border rounded-lg text-sm" placeholder="25" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Gender</label>
+            <select id="bookGender" required class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium mb-1">Contact</label>
+            <input type="tel" id="bookContact" required class="w-full px-3 py-2 border rounded-lg text-sm" placeholder="9876543210" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-sm font-medium mb-1">Address</label>
+          <textarea id="bookAddress" required rows="2" class="w-full px-3 py-2 border rounded-lg text-sm" placeholder="City / Village / Street"></textarea>
+        </div>
+        <button type="submit" id="btnConfirmBook" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg text-sm">Confirm Booking</button>
+      </form>
+      <!-- Booking Processing Animation Overlay -->
+      <div id="bookingProcessingOverlay" class="hidden py-6 text-center space-y-3">
+        <div class="w-12 h-12 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto"></div>
+        <div class="text-sm font-bold text-indigo-700">Booking Confirm Ho Rahi Hai...</div>
+        <div class="text-xs text-slate-500">Seat lock ki ja rahi hai, kripya pratiksha karein</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOKEN SUCCESS MODAL -->
+  <div id="tokenSuccessModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-xl text-center space-y-4">
+      <div class="w-12 h-12 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto text-2xl">✓</div>
+      <h3 class="text-lg font-bold text-slate-800">Seat Booked!</h3>
+      <p class="text-sm text-slate-600">Apna Token Number note kar lein. Edit ya Cancel karne ke liye iski zaroorat hogi:</p>
+      <div id="generatedTokenDisplay" class="bg-indigo-50 border border-indigo-200 text-indigo-700 font-mono text-xl font-bold py-3 rounded-xl tracking-wider select-all"></div>
+      <button onclick="closeTokenSuccessModal()" class="w-full bg-indigo-600 text-white py-2.5 rounded-lg font-semibold text-sm">Done</button>
+    </div>
+  </div>
+
+  <!-- MY TOKEN (LOOKUP / EDIT / CANCEL) MODAL -->
+  <div id="tokenLookupModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-40 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b pb-3">
+        <h3 class="text-lg font-bold">Manage Booking by Token</h3>
+        <button onclick="closeTokenModal()" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+      <div class="flex gap-2">
+        <input type="text" id="lookupTokenInput" placeholder="Enter Token (e.g. BUS-A1B2C3)" class="flex-1 px-3 py-2 border rounded-lg text-sm uppercase" />
+        <button onclick="handleTokenLookup()" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium">Search</button>
+      </div>
+
+      <div id="tokenResultBox" class="hidden space-y-3 pt-2 border-t">
+        <div class="flex justify-between text-sm">
+          <span>Seat: <strong id="resSeat"></strong></span>
+          <span>Status: <strong id="resStatus"></strong></span>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Name</label>
+          <input type="text" id="editName" class="w-full px-3 py-1.5 border rounded-lg text-sm" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Age</label>
+            <input type="number" id="editAge" class="w-full px-3 py-1.5 border rounded-lg text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Gender</label>
+            <select id="editGender" class="w-full px-3 py-1.5 border rounded-lg text-sm bg-white">
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Contact</label>
+            <input type="tel" id="editContact" class="w-full px-3 py-1.5 border rounded-lg text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">Address</label>
+          <textarea id="editAddress" rows="2" class="w-full px-3 py-1.5 border rounded-lg text-sm"></textarea>
+        </div>
+        <div id="tokenActionBtns" class="flex gap-2 pt-2">
+          <button onclick="handleUpdateBooking()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-lg text-sm font-medium">Update Details</button>
+          <button onclick="handleCancelBooking()" class="flex-1 bg-rose-600 hover:bg-rose-700 text-white py-2 rounded-lg text-sm font-medium">Cancel Seat</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Apna Google Apps Script Web App (/exec) URL yahan dalein:
+    const API_URL = "https://script.google.com/macros/s/AKfycbxuAcNKNdWKf_556Sr6vxmbeGZm6OWKSLkkOaqcTKiLzQRml0krQhavd-NNgXdUXe3J4A/exec";
+
+    async function callApi(action, data = {}) {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify({ action, ...data })
+      });
+      return await res.json();
+    }
+
+    let currentConfig = null;
+    let bookedSeats = {};
+    let selectedSeat = null;
+    let adminCreds = null;
+    let activeToken = null;
+    let countdownInterval = null;
+    let customLayoutData = null;
+    let busPhotoData = '';
+    let prevBookedKeys = null;
+
+    // Initial Load & Real-time Polling (every 5 seconds)
+    window.onload = () => {
+      fetchPublicState();
+      setInterval(() => {
+        if (!document.getElementById('userSection').classList.contains('hidden')) {
+          fetchPublicState();
+        }
+      }, 5000);
+      countdownInterval = setInterval(updateCountdown, 1000);
+    };
+
+    function isBookingOpen() {
+      if (!currentConfig || !currentConfig.bookingStartTime) return true;
+      const startMs = new Date(currentConfig.bookingStartTime).getTime();
+      if (isNaN(startMs)) return true;
+      return Date.now() >= startMs;
+    }
+
+    function updateCountdown() {
+      const banner = document.getElementById('countdownBanner');
+      const timerEl = document.getElementById('countdownTimer');
+      if (!currentConfig || !currentConfig.bookingStartTime) {
+        banner.classList.add('hidden');
+        return;
+      }
+      const startMs = new Date(currentConfig.bookingStartTime).getTime();
+      const diff = startMs - Date.now();
+      if (isNaN(startMs) || diff <= 0) {
+        if (!banner.classList.contains('hidden')) {
+          banner.classList.add('hidden');
+          renderSeats(); // Auto-unlock seats when countdown finishes
+        }
+        return;
+      }
+      banner.classList.remove('hidden');
+      const d = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const h = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const m = Math.floor((diff / (1000 * 60)) % 60);
+      const s = Math.floor((diff / 1000) % 60);
+      const pad = n => String(n).padStart(2, '0');
+      timerEl.textContent = `${pad(d)}d : ${pad(h)}h : ${pad(m)}m : ${pad(s)}s`;
+    }
+
+    function showSection(sec) {
+      document.getElementById('userSection').classList.toggle('hidden', sec !== 'user');
+      document.getElementById('adminSection').classList.toggle('hidden', sec !== 'admin');
+    }
+
+    async function fetchPublicState() {
+      try {
+        const res = await callApi("getPublicState");
+        if (res && res.success) {
+          currentConfig = res.config;
+          const newBooked = res.bookedSeats || {};
+          const newKeys = Object.keys(newBooked);
+
+          // Detect newly booked seats for real-time status ticker
+          if (prevBookedKeys !== null) {
+            const newlyBooked = newKeys.filter(k => !prevBookedKeys.includes(k));
+            if (newlyBooked.length > 0) {
+              document.getElementById('liveStatusText').textContent =
+                `🔴 Live Update: Seat #${newlyBooked.join(', #')} abhi book hui!`;
+            }
+          }
+          prevBookedKeys = newKeys;
+          bookedSeats = newBooked;
+
+          const nowStr = new Date().toLocaleTimeString();
+          const timeEl = document.getElementById('lastUpdatedTime');
+          if (timeEl) timeEl.textContent = 'Updated: ' + nowStr;
+
+          // Show/hide Real Bus Photo
+          const photoCard = document.getElementById('userBusPhotoCard');
+          const photoImg = document.getElementById('userBusPhotoImg');
+          if (currentConfig.busPhoto) {
+            photoImg.src = currentConfig.busPhoto;
+            photoCard.classList.remove('hidden');
+          } else {
+            photoCard.classList.add('hidden');
+          }
+
+          renderHeader();
+          renderLegend();
+          renderSeats();
+        }
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function renderHeader() {
+      document.getElementById('navBusName').textContent = currentConfig.busName || 'Bus Seat Booking';
+      document.getElementById('navRoute').textContent = currentConfig.route || '';
+    }
+
+    function renderLegend() {
+      const container = document.getElementById('categoryLegend');
+      container.innerHTML = '';
+      (currentConfig.categories || []).forEach(cat => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center gap-1.5';
+        div.innerHTML = `<span class="w-4 h-4 rounded inline-block border" style="background-color:${cat.color}20; border-color:${cat.color}"></span>
+                         <span>${cat.name} (₹${cat.price || 0})</span>`;
+        container.appendChild(div);
+      });
+    }
+
+    function getCategoryObj(seatNum, cfg = currentConfig) {
+      const defPrice = Number(cfg.defaultPrice) || 0;
+      const catName = (cfg.seatCategories && cfg.seatCategories[String(seatNum)])
+        || (cfg.categories && cfg.categories[0] ? cfg.categories[0].name : 'General');
+      const found = (cfg.categories || []).find(c => c.name === catName);
+      if (found) {
+        return {
+          name: found.name,
+          color: found.color,
+          price: found.price !== undefined && found.price !== '' ? found.price : defPrice,
+          bookable: found.bookable !== false
+        };
+      }
+      return { name: catName, color: '#3b82f6', price: defPrice, bookable: true };
+    }
+
+    function renderSeats() {
+      const total = parseInt(currentConfig.totalSeats, 10) || 32;
+      const bookedCount = Object.keys(bookedSeats).filter(k => parseInt(k, 10) <= total).length;
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statBooked').textContent = bookedCount;
+      document.getElementById('statAvailable').textContent = Math.max(0, total - bookedCount);
+
+      renderSeatsInto(document.getElementById('seatGrid'), currentConfig, bookedSeats, false);
+    }
+
+    function renderSeatsInto(grid, cfg, bookedMap, isPreview) {
+      grid.innerHTML = '';
+
+      if (cfg.structure === 'custom' && Array.isArray(cfg.customLayout) && cfg.customLayout.length > 0) {
+        let seatNum = 1;
+        cfg.customLayout.forEach(row => {
+          const rowDiv = document.createElement('div');
+          rowDiv.className = 'flex items-center justify-center gap-2';
+          row.forEach(cell => {
+            if (cell === 'S' || cell === 'L') {
+              const num = seatNum++;
+              const tempCfg = cell === 'L'
+                ? { ...cfg, seatCategories: { ...(cfg.seatCategories || {}), [String(num)]: 'Ladies' } }
+                : cfg;
+              rowDiv.appendChild(createSeatButton(num, tempCfg, bookedMap, isPreview));
+            } else {
+              const spacer = document.createElement('div');
+              spacer.className = 'w-10 h-12 aisle-walkway rounded';
+              rowDiv.appendChild(spacer);
+            }
+          });
+          grid.appendChild(rowDiv);
+        });
+        return;
+      }
+
+      const total = Math.min(100, Math.max(1, parseInt(cfg.totalSeats, 10) || 32));
+      const struct = cfg.structure || '2x2';
+      const [leftCount, rightCount] = struct.split('x').map(Number);
+
+      let seatNum = 1;
+      while (seatNum <= total) {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'flex items-center justify-between gap-4';
+
+        // Left side
+        const leftDiv = document.createElement('div');
+        leftDiv.className = 'flex gap-2';
+        for (let i = 0; i < leftCount && seatNum <= total; i++) {
+          leftDiv.appendChild(createSeatButton(seatNum++, cfg, bookedMap, isPreview));
+        }
+
+        // Aisle
+        const aisleDiv = document.createElement('div');
+        aisleDiv.className = 'flex-1 h-12 aisle-walkway rounded';
+
+        // Right side
+        const rightDiv = document.createElement('div');
+        rightDiv.className = 'flex gap-2';
+        for (let i = 0; i < rightCount && seatNum <= total; i++) {
+          rightDiv.appendChild(createSeatButton(seatNum++, cfg, bookedMap, isPreview));
+        }
+
+        rowDiv.appendChild(leftDiv);
+        rowDiv.appendChild(aisleDiv);
+        rowDiv.appendChild(rightDiv);
+        grid.appendChild(rowDiv);
+      }
+    }
+
+    function createSeatButton(num, cfg, bookedMap, isPreview) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isBooked = !!bookedMap[String(num)];
+      const cat = getCategoryObj(num, cfg);
+
+      btn.className = 'seat-btn w-12 h-12 rounded-xl border-2 flex flex-col items-center justify-center text-xs font-bold pt-1';
+      if (isBooked) {
+        btn.classList.add('seat-booked');
+        btn.disabled = true;
+        btn.title = 'Booked';
+        btn.innerHTML = `<span>🔒${num}</span><span class="text-[9px] font-medium">Booked</span>`;
+      } else {
+        const isLadies = cat.name.toLowerCase().includes('ladies') || cat.name.toLowerCase().includes('female');
+        btn.style.backgroundColor = isLadies ? '#fdf2f8' : (cat.color + '18');
+        btn.style.borderColor = isLadies ? '#ec4899' : cat.color;
+        btn.style.color = isLadies ? '#db2777' : cat.color;
+        if (!isPreview) {
+          if (!isBookingOpen()) {
+            btn.disabled = true;
+            btn.style.opacity = '0.65';
+            btn.style.cursor = 'not-allowed';
+            btn.title = 'Booking abhi shuru nahi hui hai';
+          } else if (!cat.bookable) {
+            btn.onclick = () => alert('Reserved for ' + cat.name);
+            btn.title = 'Reserved for ' + cat.name;
+          } else {
+            btn.onclick = () => openBookingModal(num, cat.name);
+          }
+        } else {
+          btn.style.cursor = 'pointer';
+          btn.title = 'Click to assign selected category';
+          btn.onclick = () => assignAdminSeatCategory(num);
+        }
+        btn.innerHTML = `<span>${isLadies ? '👩' : ''}${num}</span><span class="text-[9px] font-medium">₹${cat.price || 0}</span>`;
+      }
+      return btn;
+    }
+
+    /* Booking Modal */
+    function openBookingModal(num, catName) {
+      selectedSeat = num;
+      document.getElementById('modalSeatNum').textContent = num;
+      document.getElementById('modalSeatCat').textContent = catName;
+      document.getElementById('bookingModal').classList.remove('hidden');
+      document.getElementById('bookingModal').classList.add('flex');
+    }
+
+    function closeBookingModal() {
+      document.getElementById('bookingModal').classList.add('hidden');
+      document.getElementById('bookingModal').classList.remove('flex');
+    }
+
+    async function submitBooking(e) {
+      e.preventDefault();
+      const formEl = e.target;
+      const overlay = document.getElementById('bookingProcessingOverlay');
+      formEl.classList.add('hidden');
+      overlay.classList.remove('hidden');
+
+      const payload = {
+        seatNumber: selectedSeat,
+        name: document.getElementById('bookName').value,
+        age: document.getElementById('bookAge').value,
+        gender: document.getElementById('bookGender').value,
+        contact: document.getElementById('bookContact').value,
+        address: document.getElementById('bookAddress').value
+      };
+
+      try {
+        const res = await callApi("bookSeat", { payload });
+        overlay.classList.add('hidden');
+        formEl.classList.remove('hidden');
+        closeBookingModal();
+        fetchPublicState();
+        if (res.success) {
+          document.getElementById('bookName').value = '';
+          document.getElementById('bookAge').value = '';
+          document.getElementById('bookContact').value = '';
+          document.getElementById('bookAddress').value = '';
+          document.getElementById('generatedTokenDisplay').textContent = res.token;
+          document.getElementById('tokenSuccessModal').classList.remove('hidden');
+          document.getElementById('tokenSuccessModal').classList.add('flex');
+        } else {
+          alert(res.message);
+        }
+      } catch (err) {
+        overlay.classList.add('hidden');
+        formEl.classList.remove('hidden');
+        alert('Network error, please try again.');
+      }
+    }
+
+    function closeTokenSuccessModal() {
+      document.getElementById('tokenSuccessModal').classList.add('hidden');
+      document.getElementById('tokenSuccessModal').classList.remove('flex');
+    }
+
+    /* Token Lookup / Edit / Cancel */
+    function openTokenModal() {
+      document.getElementById('tokenLookupModal').classList.remove('hidden');
+      document.getElementById('tokenLookupModal').classList.add('flex');
+    }
+
+    function closeTokenModal() {
+      document.getElementById('tokenLookupModal').classList.add('hidden');
+      document.getElementById('tokenLookupModal').classList.remove('flex');
+      document.getElementById('tokenResultBox').classList.add('hidden');
+    }
+
+    async function handleTokenLookup() {
+      const token = document.getElementById('lookupTokenInput').value.trim();
+      if (!token) return;
+      const res = await callApi("lookupToken", { token });
+      if (!res.success) {
+        alert(res.message);
+        document.getElementById('tokenResultBox').classList.add('hidden');
+        return;
+      }
+      const b = res.booking;
+      activeToken = b.token;
+      document.getElementById('resSeat').textContent = '#' + b.seatNumber + ' (' + b.category + ')';
+      document.getElementById('resStatus').textContent = b.status;
+      document.getElementById('editName').value = b.name;
+      document.getElementById('editAge').value = b.age;
+      document.getElementById('editGender').value = b.gender || 'Male';
+      document.getElementById('editContact').value = b.contact;
+      document.getElementById('editAddress').value = b.address;
+      document.getElementById('tokenActionBtns').classList.toggle('hidden', b.status !== 'CONFIRMED');
+      document.getElementById('tokenResultBox').classList.remove('hidden');
+    }
+
+    async function handleUpdateBooking() {
+      if (!activeToken) return;
+      const payload = {
+        name: document.getElementById('editName').value,
+        age: document.getElementById('editAge').value,
+        gender: document.getElementById('editGender').value,
+        contact: document.getElementById('editContact').value,
+        address: document.getElementById('editAddress').value
+      };
+      const res = await callApi("updateBookingByToken", { token: activeToken, payload });
+      alert(res.message);
+      if (res.success) closeTokenModal();
+    }
+
+    async function handleCancelBooking() {
+      if (!activeToken) return;
+      if (!confirm('Kya aap sach me apni seat cancel karna chahte hain?')) return;
+      const res = await callApi("cancelBookingByToken", { token: activeToken });
+      alert(res.message);
+      if (res.success) {
+        closeTokenModal();
+        fetchPublicState();
+      }
+    }
+
+    /* Admin Functions */
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const id = document.getElementById('adminIdInput').value;
+      const pass = document.getElementById('adminPassInput').value;
+      const res = await callApi("adminLogin", { adminId: id, password: pass });
+      if (res.success) {
+        adminCreds = { id, pass };
+        document.getElementById('adminLoginBox').classList.add('hidden');
+        document.getElementById('adminDashboard').classList.remove('hidden');
+        populateAdminConfig();
+        loadAdminBookings();
+      } else {
+        alert(res.message);
+      }
+    }
+
+    function adminLogout() {
+      adminCreds = null;
+      document.getElementById('adminLoginBox').classList.remove('hidden');
+      document.getElementById('adminDashboard').classList.add('hidden');
+    }
+
+    function populateAdminConfig() {
+      if (!currentConfig) return;
+      document.getElementById('cfgBusName').value = currentConfig.busName || '';
+      document.getElementById('cfgRoute').value = currentConfig.route || '';
+      document.getElementById('cfgTotalSeats').value = currentConfig.totalSeats || 32;
+      document.getElementById('cfgStructure').value = currentConfig.structure || '2x2';
+      customLayoutData = Array.isArray(currentConfig.customLayout) ? JSON.parse(JSON.stringify(currentConfig.customLayout)) : null;
+      handleStructureChange(false);
+      document.getElementById('cfgDefaultPrice').value = currentConfig.defaultPrice !== undefined ? currentConfig.defaultPrice : 500;
+      document.getElementById('cfgBookingStartTime').value = currentConfig.bookingStartTime || '';
+      busPhotoData = currentConfig.busPhoto || '';
+      if (busPhotoData) {
+        document.getElementById('adminBusPhotoPreview').src = busPhotoData;
+        document.getElementById('adminBusPhotoPreviewWrap').classList.remove('hidden');
+      } else {
+        document.getElementById('adminBusPhotoPreviewWrap').classList.add('hidden');
+      }
+
+      const catList = document.getElementById('cfgCategoriesList');
+      catList.innerHTML = '';
+      (currentConfig.categories || []).forEach(c => addCategoryRow(c.name, c.color, c.price, c.bookable !== false));
+
+      const seatCats = currentConfig.seatCategories || {};
+      const pairs = Object.keys(seatCats).map(k => `${k}:${seatCats[k]}`);
+      document.getElementById('cfgSeatCategories').value = pairs.join(', ');
+      renderAdminPreview();
+    }
+
+    function addCategoryRow(name = '', color = '#3b82f6', price = '', bookable = true) {
+      const div = document.createElement('div');
+      div.className = 'flex flex-wrap items-center gap-2 cat-row';
+      div.innerHTML = `
+        <input type="text" placeholder="Category Name" value="${name}" oninput="renderAdminPreview()" class="cat-name flex-1 min-w-[120px] px-2.5 py-1.5 border rounded text-sm" />
+        <input type="color" value="${color}" oninput="renderAdminPreview()" class="cat-color w-10 h-8 border rounded cursor-pointer" />
+        <input type="number" placeholder="Price (default)" value="${price}" oninput="renderAdminPreview()" class="cat-price w-28 px-2.5 py-1.5 border rounded text-sm" />
+        <label class="flex items-center gap-1 text-xs text-slate-600 cursor-pointer select-none" title="Tick = Bookable, Untick = Reserved">
+          <input type="checkbox" ${bookable ? 'checked' : ''} onchange="renderAdminPreview()" class="cat-bookable w-4 h-4 accent-indigo-600" />
+          <span>Bookable</span>
+        </label>
+        <button type="button" onclick="this.parentElement.remove(); renderAdminPreview();" class="text-rose-500 px-2 font-bold">&times;</button>
+      `;
+      document.getElementById('cfgCategoriesList').appendChild(div);
+      renderAdminPreview();
+    }
+
+    function readAdminFormConfig() {
+      const defaultPrice = Number(document.getElementById('cfgDefaultPrice').value) || 0;
+      const categories = [];
+      document.querySelectorAll('.cat-row').forEach(row => {
+        const name = row.querySelector('.cat-name').value.trim();
+        const color = row.querySelector('.cat-color').value;
+        const rawPrice = row.querySelector('.cat-price').value;
+        const price = rawPrice !== '' ? Number(rawPrice) : defaultPrice;
+        const bookable = row.querySelector('.cat-bookable').checked;
+        if (name) categories.push({ name, color, price, bookable });
+      });
+
+      const seatCategories = {};
+      const rawPairs = document.getElementById('cfgSeatCategories').value.split(',');
+      rawPairs.forEach(p => {
+        const parts = p.split(':');
+        if (parts.length === 2) {
+          const s = parts[0].trim();
+          const c = parts[1].trim();
+          if (s && c) seatCategories[s] = c;
+        }
+      });
+
+      const struct = document.getElementById('cfgStructure').value;
+      let totalSeats = parseInt(document.getElementById('cfgTotalSeats').value, 10) || 32;
+      if (struct === 'custom' && Array.isArray(customLayoutData)) {
+        let count = 0;
+        customLayoutData.forEach(r => r.forEach(c => { if (c === 'S' || c === 'L') count++; }));
+        if (count > 0) totalSeats = count;
+      }
+
+      return {
+        busName: document.getElementById('cfgBusName').value.trim(),
+        route: document.getElementById('cfgRoute').value.trim(),
+        totalSeats: totalSeats,
+        structure: struct,
+        customLayout: struct === 'custom' ? customLayoutData : null,
+        defaultPrice: defaultPrice,
+        bookingStartTime: document.getElementById('cfgBookingStartTime').value || '',
+        busPhoto: busPhotoData || '',
+        categories: categories,
+        seatCategories: seatCategories
+      };
+    }
+
+    function handleBusPhotoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 600;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          busPhotoData = canvas.toDataURL('image/jpeg', 0.7);
+          document.getElementById('adminBusPhotoPreview').src = busPhotoData;
+          document.getElementById('adminBusPhotoPreviewWrap').classList.remove('hidden');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearBusPhoto() {
+      busPhotoData = '';
+      document.getElementById('cfgBusPhotoInput').value = '';
+      document.getElementById('adminBusPhotoPreviewWrap').classList.add('hidden');
+    }
+
+    function handleStructureChange(shouldRenderPreview = true) {
+      const struct = document.getElementById('cfgStructure').value;
+      const designerBox = document.getElementById('customLayoutDesigner');
+      if (struct === 'custom') {
+        designerBox.classList.remove('hidden');
+        if (!customLayoutData || !customLayoutData.length) {
+          initCustomGrid();
+        } else {
+          document.getElementById('designerRows').value = customLayoutData.length;
+          document.getElementById('designerCols').value = customLayoutData[0].length;
+          renderDesignerGrid();
+        }
+      } else {
+        designerBox.classList.add('hidden');
+      }
+      if (shouldRenderPreview) renderAdminPreview();
+    }
+
+    function initCustomGrid() {
+      const rows = Math.min(20, Math.max(1, parseInt(document.getElementById('designerRows').value, 10) || 8));
+      const cols = Math.min(8, Math.max(2, parseInt(document.getElementById('designerCols').value, 10) || 5));
+      const mid = Math.floor(cols / 2);
+      customLayoutData = [];
+      for (let r = 0; r < rows; r++) {
+        const row = [];
+        for (let c = 0; c < cols; c++) {
+          row.push(c === mid ? '.' : 'S');
+        }
+        customLayoutData.push(row);
+      }
+      renderDesignerGrid();
+      renderAdminPreview();
+    }
+
+    function renderDesignerGrid() {
+      const container = document.getElementById('designerGrid');
+      container.innerHTML = '';
+      let seatCount = 0;
+      customLayoutData.forEach((row, rIdx) => {
+        const rowDiv = document.createElement('div');
+        rowDiv.className = 'flex items-center justify-center gap-1.5';
+        row.forEach((cell, cIdx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'w-11 h-9 rounded-lg border text-xs font-bold transition';
+          if (cell === 'S') {
+            seatCount++;
+            btn.className += ' bg-blue-50 border-blue-400 text-blue-700 hover:bg-blue-100';
+            btn.textContent = 'S' + seatCount;
+          } else if (cell === 'L') {
+            seatCount++;
+            btn.className += ' bg-pink-50 border-pink-400 text-pink-700 hover:bg-pink-100';
+            btn.textContent = 'L' + seatCount;
+          } else {
+            btn.className += ' bg-slate-200/60 border-dashed border-slate-300 text-slate-400 hover:bg-slate-200';
+            btn.textContent = '·';
+          }
+          btn.onclick = () => {
+            const next = cell === 'S' ? 'L' : (cell === 'L' ? '.' : 'S');
+            customLayoutData[rIdx][cIdx] = next;
+            renderDesignerGrid();
+            renderAdminPreview();
+          };
+          rowDiv.appendChild(btn);
+        });
+        container.appendChild(rowDiv);
+      });
+      document.getElementById('cfgTotalSeats').value = seatCount;
+    }
+
+    function refreshAdminBrushDropdown() {
+      const sel = document.getElementById('adminBrushCategory');
+      if (!sel) return;
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">-- Clear / Default --</option>';
+      document.querySelectorAll('.cat-row .cat-name').forEach(inp => {
+        const name = inp.value.trim();
+        if (name) {
+          const opt = document.createElement('option');
+          opt.value = name;
+          opt.textContent = name;
+          sel.appendChild(opt);
+        }
+      });
+      if (prev && Array.from(sel.options).some(o => o.value === prev)) {
+        sel.value = prev;
+      } else if (sel.options.length > 1) {
+        sel.selectedIndex = 1;
+      }
+    }
+
+    function assignAdminSeatCategory(seatNum) {
+      const brush = document.getElementById('adminBrushCategory').value;
+      const input = document.getElementById('cfgSeatCategories');
+      const map = {};
+      input.value.split(',').forEach(p => {
+        const parts = p.split(':');
+        if (parts.length === 2 && parts[0].trim() && parts[1].trim()) {
+          map[parts[0].trim()] = parts[1].trim();
+        }
+      });
+      const key = String(seatNum);
+      if (!brush || map[key] === brush) {
+        delete map[key];
+      } else {
+        map[key] = brush;
+      }
+      input.value = Object.keys(map).map(k => `${k}:${map[k]}`).join(', ');
+      renderAdminPreview();
+    }
+
+    function renderAdminPreview() {
+      refreshAdminBrushDropdown();
+      const previewGrid = document.getElementById('adminPreviewGrid');
+      if (!previewGrid) return;
+      const cfg = readAdminFormConfig();
+      renderSeatsInto(previewGrid, cfg, bookedSeats, true);
+    }
+
+    async function saveAdminConfig() {
+      const newConfig = readAdminFormConfig();
+      const res = await callApi("adminSaveConfig", {
+        adminId: adminCreds.id,
+        password: adminCreds.pass,
+        config: newConfig
+      });
+      alert(res.message);
+      if (res.success) fetchPublicState();
+    }
+
+    async function loadAdminBookings() {
+      if (!adminCreds) return;
+      const res = await callApi("adminGetBookings", {
+        adminId: adminCreds.id,
+        password: adminCreds.pass
+      });
+      const tbody = document.getElementById('adminBookingsBody');
+      if (!res.success || !res.bookings.length) {
+        tbody.innerHTML = '<tr><td colspan="10" class="p-4 text-center text-slate-400">No bookings yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = res.bookings.map(b => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-2.5 font-mono text-xs font-bold">${b.token}</td>
+          <td class="p-2.5 font-bold">#${b.seatNumber}</td>
+          <td class="p-2.5">${b.category}</td>
+          <td class="p-2.5">${b.name}</td>
+          <td class="p-2.5">${b.age}</td>
+          <td class="p-2.5">${b.gender || '-'}</td>
+          <td class="p-2.5">${b.contact}</td>
+          <td class="p-2.5 max-w-[150px] truncate">${b.address}</td>
+          <td class="p-2.5">
+            <span class="px-2 py-0.5 rounded text-xs font-semibold ${b.status === 'CONFIRMED' ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${b.status}</span>
+          </td>
+          <td class="p-2.5 flex items-center gap-2">
+            ${b.status === 'CONFIRMED' ? `<button onclick="adminCancel('${b.token}')" class="text-amber-600 hover:underline text-xs font-medium">Cancel</button>` : ''}
+            <button onclick="adminDelete('${b.token}')" class="text-rose-600 hover:underline text-xs font-medium">Delete</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    async function adminCancel(token) {
+      if (!confirm('Cancel booking ' + token + '?')) return;
+      const res = await callApi("adminCancelBooking", {
+        adminId: adminCreds.id,
+        password: adminCreds.pass,
+        token
+      });
+      alert(res.message);
+      loadAdminBookings();
+      fetchPublicState();
+    }
+
+    async function adminDelete(token) {
+      if (!confirm('Permanently delete booking ' + token + ' from Google Sheet?')) return;
+      const res = await callApi("adminDeleteBooking", {
+        adminId: adminCreds.id,
+        password: adminCreds.pass,
+        token
+      });
+      alert(res.message);
+      loadAdminBookings();
+      fetchPublicState();
+    }
+  </script>
+</body>
+</html>
